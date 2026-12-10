@@ -1,14 +1,27 @@
-.PHONY: init test lint format
+.PHONY: install test lint backend frontend build-frontend docker
 
-init:
-	python -m venv .venv
-	. .venv/Scripts/activate && pip install -r requirements-dev.txt
+VENV ?= .venv
+PY := $(VENV)/bin/python
+
+install:
+	python3 -m venv $(VENV)
+	$(PY) -m pip install -q -e '.[dev]'
+	cd frontend && npm ci
 
 test:
-	. .venv/Scripts/activate && pytest -q
+	$(PY) -m pytest -q
 
 lint:
-	. .venv/Scripts/activate && flake8 .
+	$(PY) -m ruff check forgemcu tests
 
-format:
-	. .venv/Scripts/activate && black .
+backend:
+	$(PY) -m forgemcu serve --reload
+
+frontend:
+	cd frontend && npm run dev
+
+build-frontend:
+	cd frontend && npm run build
+
+docker:
+	docker build -t forgemcu .

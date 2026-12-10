@@ -7,7 +7,6 @@ from forgemcu.paths import PathEscapeError, safe_join, slugify
 from forgemcu.spec import FirmwareSpec
 from forgemcu.targets import resolve_target
 
-
 # ── paths ──────────────────────────────────────────────────────────────
 
 def test_slugify_strips_traversal_and_symbols():
@@ -88,3 +87,19 @@ def test_resolve_target_does_not_match_substrings_loosely():
     # old code matched "stm" in any string and "pic" inside "epic"
     assert resolve_target("Epic Board").framework == "generic"
     assert resolve_target("custom stm-like").framework == "generic"
+
+
+def test_module_id_derived_from_name_and_system_id_accepted():
+    spec = FirmwareSpec.model_validate({"system_id": "motor-ctl", "mcu": "STM32F4", "modules": [{"name": "UART1_MODBUS"}]})
+    assert spec.project_name == "motor-ctl" and spec.target_mcu == "STM32F4"
+    assert spec.modules[0].id == "uart1_modbus"
+
+
+def test_all_bundled_examples_validate():
+    import json
+
+    root = Path(__file__).resolve().parent.parent
+    files = sorted(root.glob("examples/*.json")) + sorted(root.glob("frontend/examples/*.json"))
+    assert files
+    for f in files:
+        FirmwareSpec.model_validate(json.loads(f.read_text()))

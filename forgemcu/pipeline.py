@@ -94,7 +94,7 @@ def build_graph(ctx: RunContext):
     for name, module, start, end in STEPS:
         graph.add_node(name, _make_node(ctx, name, module.run, start, end))
     graph.set_entry_point(STEP_NAMES[0])
-    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:]):
+    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:], strict=False):
         graph.add_conditional_edges(current, lambda s: "stop" if s.get("failed") else "next", {"next": nxt, "stop": END})
     graph.add_edge(STEP_NAMES[-1], END)
     return graph.compile()
@@ -103,7 +103,7 @@ def build_graph(ctx: RunContext):
 def graph_description() -> Dict[str, Any]:
     nodes = [{"id": n, "label": n.capitalize(), "type": "agent"} for n in STEP_NAMES] + [{"id": "end", "label": "Complete", "type": "terminal"}]
     edges = []
-    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:]):
+    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:], strict=False):
         edges += [{"from": current, "to": nxt, "condition": "success"}, {"from": current, "to": "end", "condition": "failure"}]
     edges.append({"from": STEP_NAMES[-1], "to": "end"})
     return {"nodes": nodes, "edges": edges}

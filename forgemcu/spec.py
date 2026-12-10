@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from .paths import slugify
 
 ID_PATTERN = r"^[a-z][a-z0-9_]{0,63}$"
 
@@ -19,6 +21,14 @@ class ModuleSpec(BaseModel):
     responsibility: Optional[str] = Field(None, max_length=2000)
     requirements: List[str] = Field(default_factory=list)
     parameters: Dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_id(cls, data: Any) -> Any:
+        # Many specs only give a `name` (e.g. "UART1_MODBUS"); derive a safe id from it.
+        if isinstance(data, dict) and not data.get("id") and data.get("name"):
+            data = {**data, "id": slugify(str(data["name"]), fallback="")}
+        return data
 
     @property
     def display_name(self) -> str:
@@ -50,15 +60,18 @@ class FirmwareSpec(BaseModel):
             raise ValueError(f"duplicate module ids: {', '.join(dupes)}")
         return modules
 
+    @model_validator(mode="before")
     @classmethod
-    def model_validate(cls, obj: Any, **kw: Any) -> "FirmwareSpec":  # type: ignore[override]
-        # Accept both spellings of the MCU field (`target_mcu` and legacy `target_platform`, plus `mcu`).
-        if isinstance(obj, dict):
-            obj = dict(obj)
-            for legacy in ("target_mcu", "mcu"):
-                if legacy in obj and "target_platform" not in obj:
-                    obj["target_platform"] = obj.pop(legacy)
-        return super().model_validate(obj, **kw)
+    def _mcu_aliases(cls, data: Any) -> Any:
+        # Accept `target_platform` (legacy UI), `target_mcu` and `mcu` for the MCU field.
+        if isinstance(data, dict) and "project_name" not in data and data.get("system_id"):
+            data = {**data, "project_name": data["system_id"]}
+        if isinstance(data, dict) and "target_platform" not in data:
+            for key in ("target_mcu", "mcu"):
+                if key in data:
+                    data = {**data, "target_platform": data[key]}
+                    break
+        return data
 
 
 class RunOptions(BaseModel):
