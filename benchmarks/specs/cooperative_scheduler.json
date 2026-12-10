@@ -1,0 +1,5 @@
+{"project_name": "Cooperative Scheduler", "target_mcu": "generic", "description": "Tick-driven cooperative task scheduler and a software timer service for a bare-metal super loop.",
+ "modules": [
+  {"id": "scheduler", "type": "timer", "description": "Fixed table of up to 8 periodic tasks with period and phase in ticks; run() executes due tasks in priority order.", "requirements": ["adding a 9th task fails with an error", "tick counter wrap-around at UINT32_MAX does not break scheduling", "a task can be suspended and resumed"]},
+  {"id": "soft_timer", "type": "timer", "description": "One-shot and auto-reload software timers with callbacks, advanced by the same tick.", "requirements": ["starting an already running timer restarts it", "stopping inside its own callback is safe", "up to 16 timers"]}
+ ]}

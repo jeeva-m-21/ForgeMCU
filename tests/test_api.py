@@ -57,7 +57,7 @@ def test_full_modular_run_and_logs(client):
     st = _wait(client, rid)
     assert st["status"] == "completed", st["message"]
     assert st["progress"] == 100
-    assert [s["step"] for s in st["steps"]] == ["architecture", "code", "tests", "quality", "build"]
+    assert [s["step"] for s in st["steps"]] == ["architecture", "code", "verify", "tests", "quality", "build"]
     assert st["artifacts"]["reports"] == 1  # regression: used to count the wrong directory
     logs = client.get(f"/api/runs/{rid}/logs").json()
     assert logs["build_logs"][0]["data"]["compilation_status"] in ("success", "skipped")

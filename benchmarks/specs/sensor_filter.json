@@ -1,0 +1,6 @@
+{"project_name": "Temperature Sensor Pipeline", "target_mcu": "generic", "description": "Raw ADC temperature samples are converted, filtered and checked for sensor faults before use.",
+ "modules": [
+  {"id": "adc_convert", "type": "sensor", "interface": "ADC", "description": "Converts 12-bit ADC counts to centi-degrees Celsius using a linear calibration (offset and gain).", "requirements": ["integer math only", "readings of 0 or 4095 are reported as open/short circuit faults"]},
+  {"id": "moving_average", "type": "sensor", "description": "Moving average over the last N samples (N <= 32) using a running sum.", "requirements": ["average of fewer than N samples uses only the samples received", "no overflow for N=32 samples of int16 extremes"]},
+  {"id": "fault_monitor", "type": "safety", "description": "Flags a fault if the filtered value changes faster than a configurable rate or stays outside limits for M consecutive samples.", "requirements": ["fault latches until explicitly cleared", "limits and M are configurable"]}
+ ]}

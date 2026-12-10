@@ -21,7 +21,7 @@ def run(ctx: RunContext) -> StepResult:
             "tests", {"task": "tests", "module_id": mod.id, "project_id": ctx.run_id},
             module_id=mod.id, code=format_files(files),
         )
-        test_code, cases = split_tests(ctx.generate(prompt))
+        test_code, cases = split_tests(ctx.generate(prompt, purpose=mod.id))
         if "main" not in test_code:
             return StepResult(False, f"test output for {mod.id} has no main()", written)
         meta = {"prompt_version": PROMPT_VERSION, "llm": ctx.llm.model, "module_id": mod.id}

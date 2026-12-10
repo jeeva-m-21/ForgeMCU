@@ -1,4 +1,9 @@
-"""LangGraph pipeline: architecture → code → tests → quality → build.
+"""LangGraph pipeline:
+
+    architecture → code → verify ⇄ repair → tests → quality → build
+
+`verify` compiles every generated module; while modules fail and repair rounds remain,
+`repair` sends the compiler errors back to the LLM and the graph loops to `verify`.
 
 The graph is built per run with the RunContext bound into each node (no context
 object in graph state). Nodes return partial state updates; any step failure or
@@ -14,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from .agents import architecture, build, code, quality, tests
+from .agents import architecture, build, code, quality, repair, tests, verify
 from .artifacts import ArtifactStore
 from .config import Settings
 from .context import EventSink, RunContext, StepResult
@@ -30,8 +35,10 @@ logger = logging.getLogger("forgemcu.pipeline")
 # (node name, agent module, progress at start, progress at end)
 STEPS = (
     ("architecture", architecture, 5, 20),
-    ("code", code, 20, 55),
-    ("tests", tests, 55, 70),
+    ("code", code, 20, 50),
+    ("verify", verify, 50, 55),
+    ("repair", repair, 55, 58),
+    ("tests", tests, 58, 70),
     ("quality", quality, 70, 85),
     ("build", build, 85, 100),
 )
@@ -70,6 +77,7 @@ def _make_node(ctx: RunContext, name: str, runner: Callable[[RunContext], StepRe
         if reason:
             rec = {"step": name, "status": "skipped", "message": reason, "artifacts": [], "duration_s": 0.0}
         else:
+            ctx.current_step = name
             ctx.emit("step_started", {"step": name, "progress": start})
             try:
                 res = runner(ctx)
@@ -89,23 +97,45 @@ def _make_node(ctx: RunContext, name: str, runner: Callable[[RunContext], StepRe
     return node
 
 
+def _after_verify(ctx: RunContext):
+    def route(state: PipelineState) -> str:
+        if state.get("failed"):
+            return "stop"
+        if ctx.compile_errors and ctx.repair_round < ctx.settings.repair_rounds:
+            return "repair"
+        return "next"
+
+    return route
+
+
 def build_graph(ctx: RunContext):
     graph = StateGraph(PipelineState)
     for name, module, start, end in STEPS:
         graph.add_node(name, _make_node(ctx, name, module.run, start, end))
-    graph.set_entry_point(STEP_NAMES[0])
-    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:], strict=False):
-        graph.add_conditional_edges(current, lambda s: "stop" if s.get("failed") else "next", {"next": nxt, "stop": END})
-    graph.add_edge(STEP_NAMES[-1], END)
+    graph.set_entry_point("architecture")
+    proceed = lambda s: "stop" if s.get("failed") else "next"  # noqa: E731
+    graph.add_conditional_edges("architecture", proceed, {"next": "code", "stop": END})
+    graph.add_conditional_edges("code", proceed, {"next": "verify", "stop": END})
+    graph.add_conditional_edges("verify", _after_verify(ctx), {"repair": "repair", "next": "tests", "stop": END})
+    graph.add_conditional_edges("repair", proceed, {"next": "verify", "stop": END})  # the repair loop
+    graph.add_conditional_edges("tests", proceed, {"next": "quality", "stop": END})
+    graph.add_conditional_edges("quality", proceed, {"next": "build", "stop": END})
+    graph.add_edge("build", END)
     return graph.compile()
 
 
 def graph_description() -> Dict[str, Any]:
     nodes = [{"id": n, "label": n.capitalize(), "type": "agent"} for n in STEP_NAMES] + [{"id": "end", "label": "Complete", "type": "terminal"}]
-    edges = []
-    for current, nxt in zip(STEP_NAMES, STEP_NAMES[1:], strict=False):
-        edges += [{"from": current, "to": nxt, "condition": "success"}, {"from": current, "to": "end", "condition": "failure"}]
-    edges.append({"from": STEP_NAMES[-1], "to": "end"})
+    edges = [
+        {"from": "architecture", "to": "code", "condition": "success"},
+        {"from": "code", "to": "verify", "condition": "success"},
+        {"from": "verify", "to": "repair", "condition": "compile errors and rounds left"},
+        {"from": "repair", "to": "verify", "condition": "re-check"},
+        {"from": "verify", "to": "tests", "condition": "compiles or no rounds left"},
+        {"from": "tests", "to": "quality", "condition": "success"},
+        {"from": "quality", "to": "build", "condition": "success"},
+        {"from": "build", "to": "end"},
+    ] + [{"from": n, "to": "end", "condition": "failure"} for n in STEP_NAMES if n != "build"]
     return {"nodes": nodes, "edges": edges}
 
 

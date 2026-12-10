@@ -56,6 +56,7 @@ class RunRecord(BaseModel):
     errors: List[str] = Field(default_factory=list)
     checks_passed: Optional[bool] = None
     artifacts: Dict[str, int] = Field(default_factory=dict)
+    usage: Dict[str, float] = Field(default_factory=dict)  # llm_calls, tokens, cost_usd
     output_dir: Optional[str] = None  # kept for the UI; always equals run_id
 
 
@@ -163,6 +164,11 @@ class RunManager:
                 rec.warnings.append(data["message"])
             elif kind == "artifact":
                 return  # counted at the end; no need to rewrite run.json for every file
+            elif kind == "llm_call":
+                u = rec.usage
+                u["llm_calls"] = u.get("llm_calls", 0) + 1
+                for k in ("prompt_tokens", "completion_tokens", "reasoning_tokens", "cost_usd"):
+                    u[k] = round(u.get(k, 0) + data.get(k, 0), 6)
             self._save(rec)
 
     def _execute(self, run_id: str, spec: FirmwareSpec, options: RunOptions, llm_config: LLMConfig) -> None:
