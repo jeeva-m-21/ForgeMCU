@@ -1,22 +1,45 @@
-[tool.poetry]
-name = "cyberforge-26"
-version = "0.1.0"
-description = "Governed AI platform for embedded firmware generation"
-authors = ["Jeeva M <jeeva4772@gmail.com>", "Sanjith Badri", "Krithik Vishal"]
-
-[tool.poetry.dependencies]
-python = "^3.10"
-click = "^8.1"
-pydantic = "^1.10"
-networkx = "^3.0"
-requests = "^2.31"
-
-[tool.poetry.dev-dependencies]
-pytest = "^7.0"
-black = "^24.0"
-flake8 = "^6.0"
-mypy = "^1.9"
-
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forgemcu"
+version = "3.0.0"
+description = "Governed multi-agent platform for embedded firmware generation"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Jeeva M" }, { name = "Sanjith Badri" }, { name = "Krithik Vishal" }]
+dependencies = [
+    "pydantic>=2.5",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "click>=8.1",
+    "python-dotenv>=1.0",
+    "langgraph>=0.2",
+    "langchain-core>=0.3",
+    "langchain-google-genai>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+
+[project.scripts]
+forgemcu = "forgemcu.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["forgemcu*"]
+
+[tool.setuptools.package-data]
+forgemcu = ["prompts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 180
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["E741"]

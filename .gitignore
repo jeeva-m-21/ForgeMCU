@@ -1,15 +1,31 @@
-.venv/
+# Python
+/.venv/
+/venv/
+/env/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-env/
-venv/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets
 .env
+.env.*
+!.env.example
+
+# Generated output
+/output/
+
+# Frontend
+node_modules/
+/frontend/dist/
+
+# Editors / OS
 .idea/
 .vscode/
-output/
-*.log
-*.sqlite
 .DS_Store
+*.log
+
+# Tool scratch
+.playwright-mcp/

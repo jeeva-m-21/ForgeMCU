@@ -45,8 +45,8 @@ export default function AgentsPage() {
 
   useEffect(() => {
     Promise.all([
-      axios.get('http://localhost:8000/api/agents').then(r => setAgents(r.data)).catch(() => {}),
-      axios.get('http://localhost:8000/api/stack').then(r => setStack(r.data)).catch(() => {}),
+      axios.get('/api/agents').then(r => setAgents(r.data)).catch(() => {}),
+      axios.get('/api/stack').then(r => setStack(r.data)).catch(() => {}),
     ]).finally(() => setLoading(false))
   }, [])
 
