@@ -12,7 +12,7 @@ The API, the CLI and the tests all go through the same entry point:
                     │                                │
                     ▼                                ▼
         forgemcu.pipeline (LangGraph StateGraph, one graph per run)
-   architecture → code (per module | unified) → tests → quality → build
+   architecture → code → verify ⇄ repair (compiler feedback, ≤N rounds) → tests → quality → build
                     │
    RunContext ─ spec (FirmwareSpec), target (TargetProfile), llm (per run),
                 policy (Governance), knowledge (Retriever), store (ArtifactStore),
@@ -28,11 +28,13 @@ The API, the CLI and the tests all go through the same entry point:
 | `forgemcu.paths` | `slugify` and `safe_join`. Every filesystem path built from user input goes through `safe_join`, which refuses to leave its root. |
 | `forgemcu.governance` | Role → permission policy plus a JSONL audit log (formerly called "MCP"; renamed because it is not the Model Context Protocol). |
 | `forgemcu.knowledge` | Keyword and metadata retriever over `rag_docs/`. It returns the best matches by relative score instead of a fixed threshold that usually returned nothing. |
-| `forgemcu.llm` | `LLMClient` protocol, `LLMConfig`, `create_client(config)`. Config is passed per run; `os.environ` is never changed. The mock returns valid C so offline runs compile. |
+| `forgemcu.llm` | `LLMClient` protocol, `LLMConfig`, `config_for(settings, …)`. Providers: mock, Fireworks (OpenAI-compatible, with usage, cost, retries and a runaway-reasoning fallback), Gemini. `Budget` is a hard USD cap with a shared ledger, checked before each paid call. Config is passed per run; `os.environ` is never changed. |
+| `forgemcu.tracing` | Optional Langfuse export. One trace per run, one span per step, one generation per LLM call with usage and cost. Every call is also written to `<run>/trace.jsonl`. |
+| `forgemcu.evals` | Benchmark harness behind `forgemcu eval`: compile rates before and after repair, sandboxed test pass rate, tokens, cost, latency. |
 | `forgemcu.prompts` | Loads versioned prompt templates and fills them with real context, including the generated code for the test and quality agents. |
 | `forgemcu.artifacts` | `ArtifactStore` for one run directory: writes files with sidecar metadata, lists them and reads them safely. |
 | `forgemcu.agents` | One module per agent. Each agent takes a `RunContext` and returns a `StepResult`. |
-| `forgemcu.toolchain` | Compiles with the target's cross compiler when it is installed (compile only). Host unit tests are **not executed** unless `FORGEMCU_ALLOW_TEST_EXECUTION=1`; even then they run with a timeout, CPU/memory rlimits, an empty environment and a temp working directory. |
+| `forgemcu.toolchain` | Compiles with the target's cross compiler when it is installed (compile only). Host unit tests are **not executed** unless `FORGEMCU_ALLOW_TEST_EXECUTION=1`; then they run in a Docker sandbox (default) or with rlimits. |
 | `forgemcu.quality` | Real static metrics (LOC, functions, approximate cyclomatic complexity, banned constructs) plus `cppcheck` when installed. No invented numbers. |
 | `forgemcu.pipeline` | LangGraph graph. Nodes return partial state updates and report progress through `ctx.emit`. |
 | `forgemcu.runs` | `RunManager`: bounded worker pool. Run status is saved in `output/runs/<run_id>/run.json`, so it survives restarts; runs still marked running at startup become `failed (interrupted)`. |

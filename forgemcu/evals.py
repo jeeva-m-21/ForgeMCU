@@ -73,7 +73,7 @@ def evaluate_spec(spec_path: Path, llm: LLMConfig, settings: Settings) -> Dict[s
     return {
         "spec": spec_path.name,
         "run_id": run_id,
-        "run_dir": str(ctx.store.root),
+        "run_dir": ctx.store.root.name,  # relative: results are meant to be committed
         "pipeline_ok": ok,
         "message": message,
         "budget_stopped": budget_stop,
