@@ -164,3 +164,17 @@ def test_failed_call_usage_is_traced(tmp_path):
     with pytest.raises(RuntimeError):
         ctx.generate("x")
     assert ctx.llm_calls[0]["error"] and ctx.llm_calls[0]["completion_tokens"] == 20 and ctx.llm_calls[0]["cost_usd"] > 0
+
+
+def test_truncated_answer_is_never_returned():
+    def handler(req):
+        body = json.loads(req.content)
+        if body.get("reasoning_effort") == "low":  # partial content + reasoning hit the limit
+            return httpx.Response(200, json={"choices": [{"message": {"content": "int half"}, "finish_reason": "length"}],
+                                             "usage": {"prompt_tokens": 10, "completion_tokens": 8192,
+                                                       "completion_tokens_details": {"reasoning_tokens": 8100}}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "int cut"}, "finish_reason": "length"}],
+                                         "usage": {"prompt_tokens": 10, "completion_tokens": 8192}})
+
+    with pytest.raises(RuntimeError, match="truncated"):
+        _client(handler).generate("p")

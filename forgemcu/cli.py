@@ -100,13 +100,13 @@ def eval_cmd(specs, provider, model, repair_rounds, budget_usd, reasoning_effort
     click.echo(f"eval {len(paths)} spec(s) · {llm.provider} {llm.model or ''} · repair rounds {repair_rounds} · sandbox {settings.test_sandbox}")
 
     def show(r):
-        click.echo(f"  {r['spec']:<28} ok={str(r['pipeline_ok']):<5} compiled {r['compiled']}/{r['modules']}  "
+        click.echo(f"  {r['spec']:<28} ok={str(r['pipeline_ok']):<5} compiled {r['compiled_before_repair']}->{r['compiled']}/{r['modules']}  "
                    f"tests {r['tests_passed']}/{r['modules']}  repairs {r['repairs']}  ${r['cost_usd']:.4f}  {r['wall_s']}s"
                    + ("" if r["pipeline_ok"] else f"  — {r['message'][:120]}"))
 
     res = run_eval(paths, llm, settings, results_dir, repair_rounds=repair_rounds, on_run=show)
     a = res["aggregate"]
-    click.echo(f"compile {a['compile_rate_pct']}% · tests built {a['test_build_rate_pct']}% · tests pass {a['test_pass_rate_pct']}% · "
+    click.echo(f"compile {a['compile_rate_before_repair_pct']}% -> {a['compile_rate_pct']}% · tests built {a['test_build_rate_pct']}% · tests pass {a['test_pass_rate_pct']}% · "
                f"cost ${a['total_cost_usd']:.4f}")
     if llm.budget:
         click.echo(f"budget: ${llm.budget.spent():.4f} spent of ${llm.budget.cap_usd:.2f}")

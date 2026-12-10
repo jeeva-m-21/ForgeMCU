@@ -59,6 +59,9 @@ def evaluate_spec(spec_path: Path, llm: LLMConfig, settings: Settings) -> Dict[s
         if last_verify:
             failing = set(last_verify.get("data", {}).get("failing", []))
             compiled = [i for i in extracted if i not in failing]
+    verifies = [st for st in result.steps if st["step"] == "verify" and st["status"] == "completed"]
+    # first compile check = raw generation quality, before any repair round
+    compiled_first = [i for i in extracted if i not in set(verifies[0].get("data", {}).get("failing", []))] if verifies else None
     tests = build.get("unit_tests", {}).get("test_modules", {})
     test_built = [m for m, r in tests.items() if r.get("status") not in ("compile_failed", "compile_timeout", "not_built")]
     test_passed = [m for m, r in tests.items() if r.get("passed") is True]
@@ -78,6 +81,7 @@ def evaluate_spec(spec_path: Path, llm: LLMConfig, settings: Settings) -> Dict[s
         "code_extracted": len(extracted),
         "headers_present": len(with_header),
         "compiled": len(compiled),
+        "compiled_before_repair": len(compiled_first) if compiled_first is not None else None,
         "tests_generated": len(tests),
         "tests_built": len(test_built),
         "tests_passed": len(test_passed),
@@ -109,6 +113,7 @@ def aggregate(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
         "pipeline_success_rate_pct": _pct(sum(r["pipeline_ok"] for r in runs), len(runs)),
         "code_extraction_rate_pct": _pct(sum(r["code_extracted"] for r in runs), mods),
         "compile_rate_pct": _pct(sum(r["compiled"] for r in runs), mods),
+        "compile_rate_before_repair_pct": _pct(sum(r["compiled_before_repair"] or 0 for r in runs), mods),
         "test_build_rate_pct": _pct(sum(r["tests_built"] for r in runs), mods),
         "test_pass_rate_pct": _pct(sum(r["tests_passed"] for r in runs), mods),
         "repairs": sum(r["repairs"] for r in runs),
@@ -142,7 +147,8 @@ def to_markdown(meta: Dict[str, Any], agg: Dict[str, Any], runs: List[Dict[str, 
         "|---|---|",
         f"| Pipeline success | {f(agg['pipeline_success_rate_pct'], '%')} |",
         f"| C source extracted | {f(agg['code_extraction_rate_pct'], '%')} |",
-        f"| Modules compiling (gcc -Wall -Wextra -c) | {f(agg['compile_rate_pct'], '%')} |",
+        f"| Modules compiling before repair | {f(agg['compile_rate_before_repair_pct'], '%')} |",
+        f"| Modules compiling (final, gcc -Wall -Wextra -c) | {f(agg['compile_rate_pct'], '%')} |",
         f"| Generated tests building | {f(agg['test_build_rate_pct'], '%')} |",
         f"| Generated tests passing (sandboxed) | {f(agg['test_pass_rate_pct'], '%')} |",
         f"| Repair calls | {agg['repairs']} |",
@@ -154,12 +160,13 @@ def to_markdown(meta: Dict[str, Any], agg: Dict[str, Any], runs: List[Dict[str, 
         f"| Cost per module | {per_module} |",
         f"| Median / max wall time per spec | {f(agg['median_wall_s'], 's')} / {f(agg['max_wall_s'], 's')} |",
         "",
-        "| Spec | OK | Compiled | Tests built | Tests passed | Repairs | Quality | Cost | Wall |",
+        "| Spec | OK | Compiled (before → after repair) | Tests built | Tests passed | Repairs | Quality | Cost | Wall |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in runs:
         lines.append(
-            f"| {r['spec']} | {'yes' if r['pipeline_ok'] else 'no'} | {r['compiled']}/{r['modules']} | {r['tests_built']}/{r['modules']} | "
+            f"| {r['spec']} | {'yes' if r['pipeline_ok'] else 'no'} | {f(r['compiled_before_repair'])} → {r['compiled']}/{r['modules']} | "
+            f"{r['tests_built']}/{r['modules']} | "
             f"{r['tests_passed']}/{r['modules']} | {r['repairs']} | {f(r['quality_score'])} | ${r['cost_usd']:.4f} | {r['wall_s']}s |"
         )
     return "\n".join(lines) + "\n"

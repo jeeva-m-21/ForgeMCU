@@ -103,8 +103,11 @@ class FireworksLLM:
             setattr(self.total, k, getattr(self.total, k) + getattr(u, k))
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
-        if not content.strip() and choice.get("finish_reason") == "length" and u.reasoning_tokens:
-            raise _RunawayReasoning(f"reasoning used all {u.reasoning_tokens} output tokens")
+        if choice.get("finish_reason") == "length":
+            # Output was cut off: partial code is worse than no code.
+            if u.reasoning_tokens and reasoning_effort != "none":
+                raise _RunawayReasoning(f"reasoning used {u.reasoning_tokens} of {max_out} output tokens; answer truncated")
+            raise RuntimeError(f"completion truncated at max_output_tokens={max_out}")
         if not content.strip():
             raise RuntimeError(f"empty completion (finish_reason={choice.get('finish_reason')}, "
                                f"reasoning_tokens={u.reasoning_tokens}); raise max_output_tokens or lower reasoning_effort")
