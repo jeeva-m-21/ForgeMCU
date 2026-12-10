@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .. import __version__
 from ..config import Settings
 from ..governance import DEFAULT_PERMISSIONS
-from ..llm import LLMConfig
+from ..llm import ProviderConfigError, config_for
 from ..paths import PathEscapeError
 from ..pipeline import STEP_NAMES, graph_description
 from ..runs import RunManager, RunRecord
@@ -34,7 +34,7 @@ class GenerateRequest(BaseModel):
     include_docs: bool = True  # accepted for compatibility; architecture doc is always produced
     run_quality_checks: bool = True
     architecture_only: bool = False
-    model_provider: Optional[str] = Field(None, description="'mock' or 'gemini'")
+    model_provider: Optional[str] = Field(None, description="'mock', 'gemini' or 'fireworks'")
     model_name: Optional[str] = Field(None, max_length=100)
     api_key: Optional[str] = Field(None, repr=False, description="Used for this run only; never stored or logged")
 
@@ -115,7 +115,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.get("/api/pipeline/status", tags=["meta"])
     def pipeline_status() -> Dict[str, Any]:
         return {"engine": "langgraph", "version": __version__, "agents": len(AGENTS), "pipeline_steps": list(STEP_NAMES),
-                "test_execution_enabled": settings.allow_test_execution, "stats": manager().stats()}
+                "test_execution_enabled": settings.allow_test_execution, "test_sandbox": settings.test_sandbox, "stats": manager().stats()}
 
     @app.get("/api/stack", tags=["meta"])
     def stack() -> Dict[str, Any]:
@@ -154,18 +154,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     # ── runs ──────────────────────────────────────────────────────────
     @app.post("/api/generate", tags=["runs"], status_code=202)
     def generate(req: GenerateRequest) -> GenerateResponse:
-        provider = (req.model_provider or settings.default_provider).lower()
-        if provider not in ("mock", "gemini"):
-            raise HTTPException(422, f"unsupported model_provider {provider!r}; use 'mock' or 'gemini'")
-        api_key = req.api_key or settings.gemini_api_key
-        if provider == "gemini" and not api_key:
-            raise HTTPException(422, "model_provider 'gemini' needs an API key: set GEMINI_API_KEY on the server or send api_key")
-        llm = LLMConfig(provider=provider, model=req.model_name or (settings.gemini_model if provider == "gemini" else None),
-                        api_key=api_key if provider == "gemini" else None)
+        try:
+            llm = config_for(settings, req.model_provider, req.model_name, req.api_key)
+        except ProviderConfigError as exc:
+            raise HTTPException(422, str(exc)) from None
         options = RunOptions(architecture_only=req.architecture_only, include_tests=req.include_tests,
                              run_quality_checks=req.run_quality_checks)
         rec = manager().submit(req.specification, options, llm)
-        logger.info("run %s queued: target=%s provider=%s modules=%d", rec.run_id, rec.target_mcu, provider,
+        logger.info("run %s queued: target=%s provider=%s modules=%d", rec.run_id, rec.target_mcu, llm.provider,
                     len(req.specification.modules))
         return GenerateResponse(run_id=rec.run_id, status=rec.status.value, message=f"Generation started with run ID: {rec.run_id}")
 

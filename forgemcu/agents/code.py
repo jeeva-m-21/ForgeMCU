@@ -32,7 +32,7 @@ def _modular(ctx: RunContext) -> StepResult:
             architecture=arch,
             knowledge=knowledge_for(ctx, f"{mod.type or ''} {mod.interface or ''} {mod.description or ''} driver", module_type=mod.type),
         )
-        header, source = split_header_source(ctx.generate(prompt), mod.id)
+        header, source = split_header_source(ctx.generate(prompt, purpose=mod.id), mod.id)
         if not source.strip():
             return StepResult(False, f"could not extract C source for module {mod.id}", written)
         if not header.strip():
@@ -57,7 +57,7 @@ def _single_file(ctx: RunContext) -> StepResult:
         architecture=architecture_excerpt(ctx, AGENT_ID),
         knowledge=knowledge_for(ctx, f"{ctx.target.framework} non-blocking loop timing", top_k=2),
     )
-    code = extract_single_file(ctx.generate(prompt))
+    code = extract_single_file(ctx.generate(prompt, purpose="sketch"))
     if "setup" not in code or "loop" not in code:
         return StepResult(False, "generated sketch has no setup()/loop()")
     name = f"{slugify(ctx.spec.project_name, 'firmware')}.{ctx.target.extension}"

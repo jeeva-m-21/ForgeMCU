@@ -1,0 +1,5 @@
+{"project_name": "Ring Buffer UART Logger", "target_mcu": "generic", "description": "Lock-free single-producer/single-consumer byte ring buffer feeding a line-oriented UART logger. The UART transmit is abstracted behind a function pointer so the logic is host-testable.",
+ "modules": [
+  {"id": "ring_buffer", "type": "storage", "description": "Fixed-capacity SPSC byte ring buffer (capacity set at init, storage provided by caller).", "requirements": ["push fails with an error when full, never overwrites", "pop fails with an error when empty", "reports count and free space", "capacity of 1 and of 255 both work"]},
+  {"id": "uart_logger", "type": "comm", "interface": "UART", "description": "Formats log lines with a level prefix and queues them into a ring buffer; a flush function drains the buffer through an injected write callback.", "requirements": ["levels DEBUG/INFO/WARN/ERROR with a runtime minimum level", "lines longer than 80 chars are truncated, never overflow", "flush stops and reports an error if the write callback fails"]}
+ ]}

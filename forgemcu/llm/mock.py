@@ -59,6 +59,9 @@ class MockLLM:
             f"    *out_value = 0;\n    return {mod.upper()}_OK;\n}}\n"
         )
 
+    def _repair(self, mod: str, project: str) -> str:
+        return self._module_code(mod, project)
+
     @staticmethod
     def _firmware(mod: str, project: str) -> str:
         return (

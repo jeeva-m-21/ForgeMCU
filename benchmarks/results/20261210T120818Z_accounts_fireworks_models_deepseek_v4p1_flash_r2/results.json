@@ -1,0 +1,485 @@
+{
+  "meta": {
+    "provider": "fireworks",
+    "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+    "reasoning_effort": "low",
+    "repair_rounds": 2,
+    "test_sandbox": "docker",
+    "started_at": "2026-12-10 12:08 UTC"
+  },
+  "aggregate": {
+    "specs": 6,
+    "modules": 13,
+    "pipeline_success_rate_pct": 83.3,
+    "code_extraction_rate_pct": 100.0,
+    "compile_rate_pct": 100.0,
+    "compile_rate_before_repair_pct": 30.8,
+    "test_build_rate_pct": 76.9,
+    "test_pass_rate_pct": 53.8,
+    "repairs": 10,
+    "mean_quality_score": 96.8,
+    "high_findings": 0,
+    "llm_calls": 47,
+    "llm_errors": 1,
+    "prompt_tokens": 175083,
+    "completion_tokens": 370668,
+    "reasoning_tokens": 183785,
+    "total_cost_usd": 0.4973,
+    "cost_per_module_usd": 0.03826,
+    "median_wall_s": 279.49,
+    "max_wall_s": 356.94,
+    "budget_stopped_runs": 0
+  },
+  "runs": [
+    {
+      "spec": "button_debounce.json",
+      "run_id": "eval_debounced_buttons_e6f052",
+      "run_dir": "eval_debounced_buttons_e6f052",
+      "pipeline_ok": true,
+      "message": "completed: architecture, code, verify, repair, verify, tests, quality, build",
+      "budget_stopped": false,
+      "modules": 2,
+      "code_extracted": 2,
+      "headers_present": 2,
+      "compiled": 2,
+      "compiled_before_repair": 1,
+      "tests_generated": 2,
+      "tests_built": 2,
+      "tests_passed": 2,
+      "repairs": 1,
+      "reasoning_retries": 3,
+      "quality_score": 88,
+      "high_findings": 0,
+      "llm_calls": 7,
+      "llm_errors": 0,
+      "prompt_tokens": 29523,
+      "completion_tokens": 63033,
+      "reasoning_tokens": 28318,
+      "cost_usd": 0.084496,
+      "llm_latency_s": 272.15,
+      "latency_by_step_s": {
+        "architecture": 29.71,
+        "code": 70.37,
+        "repair": 7.16,
+        "tests": 111.98,
+        "quality": 52.95
+      },
+      "wall_s": 273.19,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "2 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "1/2 module(s) compile; failing: debounce"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 1: rewrote 1 module(s): debounce"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "2/2 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "completed",
+          "message": "tests generated for 2 module(s)"
+        },
+        {
+          "step": "quality",
+          "status": "completed",
+          "message": "quality score 88/100, 3 finding(s)"
+        },
+        {
+          "step": "build",
+          "status": "completed",
+          "message": "compile: success; tests: 2 passed, 0 failed, 0 not executed"
+        }
+      ]
+    },
+    {
+      "spec": "cooperative_scheduler.json",
+      "run_id": "eval_cooperative_scheduler_e8216b",
+      "run_dir": "eval_cooperative_scheduler_e8216b",
+      "pipeline_ok": true,
+      "message": "completed: architecture, code, verify, repair, verify, tests, quality, build \u2014 build/test checks failed, see build log",
+      "budget_stopped": false,
+      "modules": 2,
+      "code_extracted": 2,
+      "headers_present": 2,
+      "compiled": 2,
+      "compiled_before_repair": 0,
+      "tests_generated": 2,
+      "tests_built": 2,
+      "tests_passed": 0,
+      "repairs": 2,
+      "reasoning_retries": 5,
+      "quality_score": 100,
+      "high_findings": 0,
+      "llm_calls": 8,
+      "llm_errors": 0,
+      "prompt_tokens": 30668,
+      "completion_tokens": 69580,
+      "reasoning_tokens": 39098,
+      "cost_usd": 0.092696,
+      "llm_latency_s": 326.64,
+      "latency_by_step_s": {
+        "architecture": 70.7,
+        "code": 83.24,
+        "repair": 12.54,
+        "tests": 102.27,
+        "quality": 57.89
+      },
+      "wall_s": 337.85,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "2 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "0/2 module(s) compile; failing: scheduler, soft_timer"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 1: rewrote 2 module(s): scheduler, soft_timer"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "2/2 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "completed",
+          "message": "tests generated for 2 module(s)"
+        },
+        {
+          "step": "quality",
+          "status": "completed",
+          "message": "quality score 100/100, 0 finding(s)"
+        },
+        {
+          "step": "build",
+          "status": "completed",
+          "message": "compile: success; tests: 0 passed, 2 failed, 1 not executed"
+        }
+      ]
+    },
+    {
+      "spec": "modbus_frame.json",
+      "run_id": "eval_modbus_rtu_slave_frames_fb475d",
+      "run_dir": "eval_modbus_rtu_slave_frames_fb475d",
+      "pipeline_ok": false,
+      "message": "tests failed: RuntimeError: completion truncated at max_output_tokens=8192",
+      "budget_stopped": false,
+      "modules": 2,
+      "code_extracted": 2,
+      "headers_present": 2,
+      "compiled": 2,
+      "compiled_before_repair": 2,
+      "tests_generated": 0,
+      "tests_built": 0,
+      "tests_passed": 0,
+      "repairs": 0,
+      "reasoning_retries": 3,
+      "quality_score": null,
+      "high_findings": 0,
+      "llm_calls": 5,
+      "llm_errors": 1,
+      "prompt_tokens": 17637,
+      "completion_tokens": 50375,
+      "reasoning_tokens": 22564,
+      "cost_usd": 0.065741,
+      "llm_latency_s": 202.53,
+      "latency_by_step_s": {
+        "architecture": 57.02,
+        "code": 46.34,
+        "tests": 99.16
+      },
+      "wall_s": 202.75,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "2 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "2/2 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "failed",
+          "message": "RuntimeError: completion truncated at max_output_tokens=8192"
+        }
+      ]
+    },
+    {
+      "spec": "pid_controller.json",
+      "run_id": "eval_pid_motor_speed_5665f9",
+      "run_dir": "eval_pid_motor_speed_5665f9",
+      "pipeline_ok": true,
+      "message": "completed: architecture, code, verify, repair, verify, tests, quality, build",
+      "budget_stopped": false,
+      "modules": 2,
+      "code_extracted": 2,
+      "headers_present": 2,
+      "compiled": 2,
+      "compiled_before_repair": 0,
+      "tests_generated": 2,
+      "tests_built": 2,
+      "tests_passed": 2,
+      "repairs": 2,
+      "reasoning_retries": 2,
+      "quality_score": 100,
+      "high_findings": 0,
+      "llm_calls": 8,
+      "llm_errors": 0,
+      "prompt_tokens": 21982,
+      "completion_tokens": 50523,
+      "reasoning_tokens": 25046,
+      "cost_usd": 0.067222,
+      "llm_latency_s": 284.04,
+      "latency_by_step_s": {
+        "architecture": 21.68,
+        "code": 66.45,
+        "repair": 18.39,
+        "tests": 85.37,
+        "quality": 92.14
+      },
+      "wall_s": 285.79,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "2 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "0/2 module(s) compile; failing: pid, pwm_scaler"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 1: rewrote 2 module(s): pid, pwm_scaler"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "2/2 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "completed",
+          "message": "tests generated for 2 module(s)"
+        },
+        {
+          "step": "quality",
+          "status": "completed",
+          "message": "quality score 100/100, 0 finding(s)"
+        },
+        {
+          "step": "build",
+          "status": "completed",
+          "message": "compile: success; tests: 2 passed, 0 failed, 0 not executed"
+        }
+      ]
+    },
+    {
+      "spec": "ring_buffer_logger.json",
+      "run_id": "eval_ring_buffer_uart_logger_9a67dd",
+      "run_dir": "eval_ring_buffer_uart_logger_9a67dd",
+      "pipeline_ok": true,
+      "message": "completed: architecture, code, verify, repair, verify, repair, verify, tests, quality, build \u2014 build/test checks failed, see build log",
+      "budget_stopped": false,
+      "modules": 2,
+      "code_extracted": 2,
+      "headers_present": 2,
+      "compiled": 2,
+      "compiled_before_repair": 0,
+      "tests_generated": 2,
+      "tests_built": 1,
+      "tests_passed": 1,
+      "repairs": 3,
+      "reasoning_retries": 5,
+      "quality_score": 100,
+      "high_findings": 0,
+      "llm_calls": 9,
+      "llm_errors": 0,
+      "prompt_tokens": 42709,
+      "completion_tokens": 79437,
+      "reasoning_tokens": 47433,
+      "cost_usd": 0.108139,
+      "llm_latency_s": 355.88,
+      "latency_by_step_s": {
+        "architecture": 46.32,
+        "code": 63.84,
+        "repair": 67.52,
+        "tests": 121.02,
+        "quality": 57.18
+      },
+      "wall_s": 356.94,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "2 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "0/2 module(s) compile; failing: ring_buffer, uart_logger"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 1: rewrote 2 module(s): ring_buffer, uart_logger"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "1/2 module(s) compile; failing: uart_logger"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 2: rewrote 1 module(s): uart_logger"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "2/2 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "completed",
+          "message": "tests generated for 2 module(s)"
+        },
+        {
+          "step": "quality",
+          "status": "completed",
+          "message": "quality score 100/100, 0 finding(s)"
+        },
+        {
+          "step": "build",
+          "status": "completed",
+          "message": "compile: success; tests: 1 passed, 1 failed, 1 not executed"
+        }
+      ]
+    },
+    {
+      "spec": "sensor_filter.json",
+      "run_id": "eval_temperature_sensor_pipeline_96be64",
+      "run_dir": "eval_temperature_sensor_pipeline_96be64",
+      "pipeline_ok": true,
+      "message": "completed: architecture, code, verify, repair, verify, tests, quality, build \u2014 build/test checks failed, see build log",
+      "budget_stopped": false,
+      "modules": 3,
+      "code_extracted": 3,
+      "headers_present": 3,
+      "compiled": 3,
+      "compiled_before_repair": 1,
+      "tests_generated": 3,
+      "tests_built": 3,
+      "tests_passed": 2,
+      "repairs": 2,
+      "reasoning_retries": 2,
+      "quality_score": 96,
+      "high_findings": 0,
+      "llm_calls": 10,
+      "llm_errors": 0,
+      "prompt_tokens": 32564,
+      "completion_tokens": 57720,
+      "reasoning_tokens": 21326,
+      "cost_usd": 0.079034,
+      "llm_latency_s": 220.85,
+      "latency_by_step_s": {
+        "architecture": 19.69,
+        "code": 43.34,
+        "repair": 12.08,
+        "tests": 96.96,
+        "quality": 48.78
+      },
+      "wall_s": 222.36,
+      "steps": [
+        {
+          "step": "architecture",
+          "status": "completed",
+          "message": "architecture generated"
+        },
+        {
+          "step": "code",
+          "status": "completed",
+          "message": "3 module(s) generated for generic"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "1/3 module(s) compile; failing: fault_monitor, moving_average"
+        },
+        {
+          "step": "repair",
+          "status": "completed",
+          "message": "round 1: rewrote 2 module(s): fault_monitor, moving_average"
+        },
+        {
+          "step": "verify",
+          "status": "completed",
+          "message": "3/3 module(s) compile"
+        },
+        {
+          "step": "tests",
+          "status": "completed",
+          "message": "tests generated for 3 module(s)"
+        },
+        {
+          "step": "quality",
+          "status": "completed",
+          "message": "quality score 96/100, 1 finding(s)"
+        },
+        {
+          "step": "build",
+          "status": "completed",
+          "message": "compile: success; tests: 2 passed, 1 failed, 0 not executed"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{"project_name": "PID Motor Speed", "target_mcu": "generic", "description": "Fixed-point PID speed controller with anti-windup and output clamping for a DC motor driver.",
+ "modules": [
+  {"id": "pid", "type": "control", "description": "Q16.16 fixed-point PID controller.", "requirements": ["configurable kp, ki, kd and output limits", "integral anti-windup: integrator stops growing while output is saturated", "reset clears integrator and previous error", "rejects min_output > max_output at init"]},
+  {"id": "pwm_scaler", "type": "actuator", "description": "Maps a signed controller output to a PWM duty cycle (0..1000 per mille) plus a direction flag.", "requirements": ["dead band around zero configurable", "clamps out-of-range inputs", "direction flips at zero crossing"]}
+ ]}

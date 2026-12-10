@@ -1,0 +1,5 @@
+{"project_name": "Debounced Buttons", "target_mcu": "generic", "description": "Polling-based button handling: debouncing state machine plus short/long press detection, driven by a millisecond tick so it is host-testable.",
+ "modules": [
+  {"id": "debounce", "type": "input", "interface": "GPIO", "description": "Integrator-style debouncer for up to 8 inputs sampled every tick.", "requirements": ["a level must be stable for N consecutive samples before it is accepted", "N configurable 1..32", "reports rising and falling edges once per transition"]},
+  {"id": "press_detector", "type": "input", "description": "Turns debounced edges into SHORT_PRESS, LONG_PRESS and REPEAT events.", "requirements": ["long press after a configurable hold time", "repeat events at a configurable interval while held", "no SHORT_PRESS is emitted after a LONG_PRESS for the same press"]}
+ ]}

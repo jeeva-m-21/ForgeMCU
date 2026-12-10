@@ -30,7 +30,8 @@ def run(ctx: RunContext) -> StepResult:
         mod_id = Path(rel).stem.removeprefix("test_")
         mod_sources = [s for s in sources if s.parent.name == mod_id]
         test_modules[mod_id] = toolchain.build_and_run_test(
-            root / rel, mod_sources, include_dirs, build_dir / "host_tests", execute=ctx.settings.allow_test_execution
+            root / rel, mod_sources, include_dirs, build_dir / "host_tests", execute=ctx.settings.allow_test_execution,
+            sandbox=ctx.settings.test_sandbox,
         )
     executed = [t for t in test_modules.values() if t.get("status") == "executed"]
     failed = [t for t in test_modules.values() if t.get("passed") is False]

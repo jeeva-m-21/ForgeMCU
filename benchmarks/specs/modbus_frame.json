@@ -1,0 +1,5 @@
+{"project_name": "Modbus RTU Slave Frames", "target_mcu": "generic", "description": "Modbus RTU frame layer for a slave device: CRC16 and request parsing/response building for function codes 0x03 and 0x06.",
+ "modules": [
+  {"id": "crc16_modbus", "type": "protocol", "description": "CRC-16/MODBUS (poly 0xA001 reflected, init 0xFFFF).", "requirements": ["CRC of the ASCII bytes 123456789 is 0x4B37", "incremental update API gives the same result as one-shot"]},
+  {"id": "modbus_rtu", "type": "protocol", "interface": "RS485", "description": "Parses a request frame and builds the response for read holding registers (0x03) and write single register (0x06) against a caller-provided register table.", "requirements": ["frames with a bad CRC are rejected", "requests for another slave address are ignored", "illegal function and illegal data address produce Modbus exception responses", "never writes past the caller's output buffer"]}
+ ]}
