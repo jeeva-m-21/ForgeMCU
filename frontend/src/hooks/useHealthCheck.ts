@@ -6,15 +6,10 @@ export function useHealthCheck(interval = 10000) {
 
   const check = useCallback(async () => {
     try {
-      const res = await fetch('/api/../health', { signal: AbortSignal.timeout(3000) })
+      const res = await fetch('/api/health', { signal: AbortSignal.timeout(3000) })
       setHealthy(res.ok)
     } catch {
-      try {
-        const res = await fetch('http://localhost:8000/health', { signal: AbortSignal.timeout(3000) })
-        setHealthy(res.ok)
-      } catch {
-        setHealthy(false)
-      }
+      setHealthy(false)
     } finally {
       setChecking(false)
     }

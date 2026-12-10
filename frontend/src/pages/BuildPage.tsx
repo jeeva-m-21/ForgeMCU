@@ -245,7 +245,12 @@ function UnitTestsSection({ tests }: { tests: any }) {
 
   if (testEntries.length === 0) return null
 
-  const passedCount = testEntries.filter(([, v]: any) => v.passed).length
+  const passedCount = testEntries.filter(([, v]: any) => v.passed === true).length
+  const notRunCount = testEntries.filter(([, v]: any) => v.passed === null || v.passed === undefined).length
+  // passed: true = ran and passed, false = failed (compile or run), null = built but not executed
+  const tone = (v: any) => (v.passed === true ? 'emerald' : v.passed === false ? 'red' : 'amber')
+  const label = (v: any) => (v.passed === true ? 'PASS' : v.passed === false ? 'FAIL' : 'NOT RUN')
+  const summaryCls = allPassed && notRunCount === 0 ? 'text-emerald-400' : notRunCount === testEntries.length ? 'text-amber-400' : 'text-red-400'
 
   return (
     <div className="space-y-3">
@@ -255,8 +260,8 @@ function UnitTestsSection({ tests }: { tests: any }) {
           <span className="text-[11px] font-medium text-[#888] uppercase tracking-wider">Unit Tests</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`text-[11px] font-medium ${allPassed ? 'text-emerald-400' : 'text-red-400'}`}>
-            {passedCount}/{testEntries.length} passed
+          <span className={`text-[11px] font-medium ${summaryCls}`}>
+            {passedCount}/{testEntries.length} passed{notRunCount > 0 && ` · ${notRunCount} not run`}
           </span>
         </div>
       </div>
@@ -264,21 +269,22 @@ function UnitTestsSection({ tests }: { tests: any }) {
       {testEntries.map(([key, val]: any) => (
         <div
           key={key}
-          className={`p-3 rounded-lg border ${val.passed ? 'bg-[#0a0a0a] border-emerald-400/10' : 'bg-[#0a0a0a] border-red-400/10'}`}
+          className={`p-3 rounded-lg border bg-[#0a0a0a] ${tone(val) === 'emerald' ? 'border-emerald-400/10' : tone(val) === 'red' ? 'border-red-400/10' : 'border-amber-400/10'}`}
         >
           <div className="flex items-center gap-2">
-            {val.passed ? (
+            {val.passed === true ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
+            ) : val.passed === false ? (
               <XCircle className="w-3.5 h-3.5 text-red-400" />
+            ) : (
+              <Clock className="w-3.5 h-3.5 text-amber-400" />
             )}
             <span className="text-[11px] font-mono text-[#888] truncate max-w-[300px]">
               {key.replace(/^\d{8}T\d{6}Z_/, '').replace(/-/g, '…')}
             </span>
-            <span className={`text-[10px] ${val.passed ? 'text-emerald-400' : 'text-red-400'}`}>
-              {val.passed ? 'PASS' : 'FAIL'}
-            </span>
+            <span className={`text-[10px] ${tone(val) === "emerald" ? "text-emerald-400" : tone(val) === "red" ? "text-red-400" : "text-amber-400"}`}>{label(val)}</span>
           </div>
+          {val.note && <p className="mt-1.5 text-[10px] text-amber-400/70 font-mono">{val.note}</p>}
           {val.error && (
             <p className="mt-1.5 text-[10px] text-red-400/70 font-mono">{val.error}</p>
           )}
@@ -451,12 +457,12 @@ export default function BuildPage() {
         try { setLogs(await apiClient.getRunLogs(target.run_id)) } catch {}
         // Build log
         try {
-          const bl = await axios.get(`http://localhost:8000/api/output/${target.run_id}/build_log/build_log.json`)
+          const bl = await axios.get(`/api/output/${target.run_id}/build_log/build_log.json`)
           setBuildLog(bl.data?.content ? JSON.parse(bl.data.content) : bl.data)
         } catch { setBuildLog(null) }
         // Quality report
         try {
-          const qr = await axios.get(`http://localhost:8000/api/output/${target.run_id}/reports/quality_report_latest.json`)
+          const qr = await axios.get(`/api/output/${target.run_id}/reports/quality_report.json`)
           setQualityReport(qr.data?.content ? JSON.parse(qr.data.content) : qr.data)
         } catch { setQualityReport(null) }
       }

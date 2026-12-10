@@ -34,6 +34,10 @@ def run(ctx: RunContext) -> StepResult:
     high = sum(1 for f in result.findings if f.severity in ("high", "error"))
     comment_ratio = round(100 * sum(f.comment_lines for f in files) / max(1, sum(f.lines for f in files)), 1)
     modules_with_tests = {m.id for m in ctx.spec.modules if any(p.endswith(f"test_{m.id}.c") for p in tests)}
+    metrics = {}
+    if not ctx.target.single_file:  # host unit tests only exist for modular targets
+        n = len(ctx.spec.modules)
+        metrics["modules_with_tests"] = _metric(len(modules_with_tests), f"of {n}", len(modules_with_tests) == n, n)
     report = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "report_type": "code_quality_metrics",
@@ -45,8 +49,7 @@ def run(ctx: RunContext) -> StepResult:
             "max_cyclomatic_complexity": _metric(max_cc, "max", max_cc <= 15, "<= 15"),
             "high_severity_findings": _metric(high, "count", high == 0, 0),
             "comment_ratio": _metric(comment_ratio, "%", comment_ratio >= 10, ">= 10%"),
-            "modules_with_tests": _metric(len(modules_with_tests), f"of {len(ctx.spec.modules)}",
-                                          ctx.target.single_file or len(modules_with_tests) == len(ctx.spec.modules), len(ctx.spec.modules)),
+            **metrics,
         },
         "analysis_summary": {
             "modules_analyzed": len({f.file.split("/")[1] if f.file.count("/") > 1 else f.file for f in files}),

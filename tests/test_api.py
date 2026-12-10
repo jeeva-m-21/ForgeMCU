@@ -115,3 +115,11 @@ def test_interrupted_runs_marked_failed_on_restart(settings):
         assert json.loads((run_dir / "run.json").read_text())["status"] == "failed"
     finally:
         mgr.shutdown()
+
+
+def test_build_binaries_not_listed_or_served(client):
+    rid = client.post("/api/generate", json=_body(mcu="generic")).json()["run_id"]
+    _wait(client, rid)
+    files = [a["file_path"] for a in client.get("/api/artifacts", params={"run_id": rid}).json()]
+    assert files and not any(f.startswith(("_build/", "build/")) for f in files)
+    assert client.get(f"/api/output/{rid}/_build/target/led.o").status_code == 404

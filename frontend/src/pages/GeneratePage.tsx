@@ -8,7 +8,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
 import { Card, Button, Badge, SectionHeader } from '../components/ui'
-import { apiClient, SystemSpecification, ModuleConfig } from '../api/client'
+import { apiClient, SystemSpecification, ModuleConfig, RunStatus } from '../api/client'
 
 /* ─── Embedded-specific options ─── */
 
@@ -150,34 +150,18 @@ const exampleTemplates: Record<string, any> = {
   },
 }
 
-const animCodeLines = [
-  '$ forgemcu generate --target STM32F4',
-  'Initializing LangGraph pipeline...',
-  '├─ Architecture Agent: analyzing spec',
-  '│  └─ Generating system architecture',
-  '│  └─ HAL abstraction layer mapped',
-  '│  └─ Interrupt priority table built',
-  '├─ Code Agent: writing firmware',
-  '│  └─ HAL_Init() + SystemClock_Config()',
-  '│  └─ Peripheral drivers generated',
-  '│  └─ Application state machine ready',
-  '├─ Test Agent: creating test suite',
-  '│  └─ Unit tests: 24 cases',
-  '│  └─ Hardware mock stubs created',
-  '├─ Quality Agent: static analysis',
-  '│  └─ MISRA-C:2012 compliance: 98%',
-  '│  └─ Cyclomatic complexity: OK',
-  '└─ Build Agent: compiling',
-  '   └─ arm-none-eabi-gcc -O2 -mcpu=cortex-m4',
-  '   └─ .bin + .hex + .elf generated',
-  '',
-  '✓ Pipeline complete — artifacts ready',
+const PIPELINE_STEPS: { id: string; label: string }[] = [
+  { id: 'architecture', label: 'Architecture Agent' },
+  { id: 'code', label: 'Code Agent' },
+  { id: 'tests', label: 'Test Agent' },
+  { id: 'quality', label: 'Quality Agent' },
+  { id: 'build', label: 'Build Agent' },
 ]
 
 export default function GeneratePage() {
   const navigate = useNavigate()
   const [isGenerating, setIsGenerating] = useState(false)
-  const [generatingLine, setGeneratingLine] = useState(0)
+  const [liveStatus, setLiveStatus] = useState<{ progress: number; message: string; stage?: string | null; steps: NonNullable<RunStatus['steps']> } | null>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [showJsonPreview, setShowJsonPreview] = useState(false)
@@ -201,17 +185,6 @@ export default function GeneratePage() {
   const [requirementsText, setRequirementsText] = useState('')
   const [constraintsText, setConstraintsText] = useState('')
 
-  // Typing animation for overlay
-  useEffect(() => {
-    if (!isGenerating) { setGeneratingLine(0); return }
-    const interval = setInterval(() => {
-      setGeneratingLine(prev => {
-        if (prev >= animCodeLines.length - 1) return prev
-        return prev + 1
-      })
-    }, 700)
-    return () => clearInterval(interval)
-  }, [isGenerating])
 
   const updateSpec = (patch: Partial<SystemSpecification>) => setSpec(prev => ({ ...prev, ...patch }))
 
@@ -344,6 +317,7 @@ export default function GeneratePage() {
     if (emptyMod) return toast.error('All modules need a name')
 
     setIsGenerating(true)
+    setLiveStatus({ progress: 0, message: 'queued', steps: [] })
     try {
       const finalSpec: SystemSpecification = {
         ...spec,
@@ -362,11 +336,14 @@ export default function GeneratePage() {
       const poll = setInterval(async () => {
         try {
           const status = await apiClient.getRunStatus(run_id)
+          setLiveStatus({ progress: status.progress ?? 0, message: status.message || status.status, stage: status.current_stage, steps: status.steps || [] })
           if (status.status === 'completed' || status.status === 'failed' || attempts > 180) {
             clearInterval(poll)
             setIsGenerating(false)
             if (status.status === 'completed') {
               toast.success('Firmware generated successfully')
+              if (status.llm?.fallback_reason) toast.error(`Mock LLM used: ${status.llm.fallback_reason}`)
+              if (status.checks_passed === false) toast.error('Generated code failed build/test checks — see build log')
               navigate(`/build/${run_id}`)
             } else if (status.status === 'failed') {
               toast.error(status.message || 'Generation failed')
@@ -416,26 +393,23 @@ export default function GeneratePage() {
                 <span className="text-[11px] text-[#444] font-mono ml-2">forgemcu — {spec.project_name} — {spec.mcu}</span>
               </div>
               <div className="p-5 font-mono text-[12px] leading-[2] min-h-[420px]">
-                {animCodeLines.slice(0, generatingLine + 1).map((line, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className={`${line.startsWith('✓') ? 'text-white font-semibold' : line.startsWith('$') ? 'text-white' : 'text-[#666]'}`}
-                  >
-                    {line || '\u00A0'}
-                    {i === generatingLine && i < animCodeLines.length - 1 && (
-                      <span className="typing-cursor" />
-                    )}
-                  </motion.div>
-                ))}
-                {generatingLine < animCodeLines.length - 1 && (
-                  <div className="flex items-center gap-2 mt-4 text-[#555]">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Pipeline running...</span>
-                  </div>
-                )}
+                <div className="text-white">$ forgemcu generate --target {spec.mcu}</div>
+                {PIPELINE_STEPS.map(step => {
+                  const rec = liveStatus?.steps.find(r => r.step === step.id)
+                  const running = !rec && liveStatus?.stage === step.id
+                  const icon = rec ? (rec.status === 'completed' ? '✓' : rec.status === 'failed' ? '✗' : '–') : running ? '›' : ' '
+                  return (
+                    <div key={step.id} className={rec?.status === 'failed' ? 'text-red-400' : rec || running ? 'text-white' : 'text-[#444]'}>
+                      {icon} {step.label}
+                      {rec && <span className="text-[#666]"> — {rec.message}</span>}
+                      {running && <span className="typing-cursor" />}
+                    </div>
+                  )
+                })}
+                <div className="flex items-center gap-2 mt-4 text-[#888]" role="status" aria-live="polite">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>[{String(liveStatus?.progress ?? 0).padStart(3, ' ')}%] {liveStatus?.message || 'Pipeline running...'}</span>
+                </div>
               </div>
             </motion.div>
           </motion.div>

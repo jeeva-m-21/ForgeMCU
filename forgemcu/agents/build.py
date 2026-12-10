@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import toolchain
+from ..artifacts import BUILD_DIR
 from ..context import RunContext, StepResult
 
 AGENT_ID = "build_agent"
@@ -14,9 +15,8 @@ def run(ctx: RunContext) -> StepResult:
     ctx.run_agent(AGENT_ID)
     code = {**ctx.read_category(AGENT_ID, "module_code"), **ctx.read_category(AGENT_ID, "firmware")}
     tests = {p: b for p, b in ctx.read_category(AGENT_ID, "tests").items() if p.endswith(".c")}
-    ctx.policy.require(AGENT_ID, "write", "build")
     root = ctx.store.root.resolve()
-    build_dir = root / "build"
+    build_dir = root / BUILD_DIR
     sources = [root / p for p in code if p.endswith(".c")]
     include_dirs = sorted({s.parent for s in sources})
 

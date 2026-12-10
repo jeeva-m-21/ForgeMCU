@@ -34,7 +34,7 @@ export interface RunStatus {
   status: 'queued' | 'pending' | 'running' | 'completed' | 'failed';
   progress: number;
   message?: string;
-  current_stage?: string;
+  current_stage?: string | null;
   artifacts?: {
     architecture?: number;
     code?: number;
@@ -46,6 +46,13 @@ export interface RunStatus {
   started_at?: string;
   completed_at?: string;
   output_dir?: string;
+  framework?: string;
+  target_mcu?: string;
+  project_name?: string;
+  checks_passed?: boolean | null;
+  warnings?: string[];
+  llm?: { provider?: string; model?: string; fallback_reason?: string };
+  steps?: { step: string; status: 'completed' | 'failed' | 'skipped'; message: string; duration_s?: number; artifacts?: string[] }[];
 }
 
 export interface BuildLog {
@@ -117,9 +124,9 @@ export const apiClient = {
       const backendSpec = {
         project_name: specification.project_name,
         description: specification.description || 'No description provided',
-        target_platform: specification.mcu, // Map mcu to target_platform
+        target_mcu: specification.mcu,
         modules: specification.modules.map((m: any) => ({
-          id: m.id || m.name.toLowerCase().replace(/\s+/g, '_'), // Generate id from name if not provided
+          id: m.id || m.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''),
           name: m.name,
           description: m.description || m.name,
           type: m.type,
@@ -131,25 +138,24 @@ export const apiClient = {
         optimization_goal: (specification as any).optimization_goal || 'balanced'
       };
       
-      console.log('Sending to /api/generate:', { specification: backendSpec });
       const requestBody: any = {
         specification: backendSpec,
         include_tests: true,
         include_docs: true,
         run_quality_checks: true,
         model_provider: specification.model_provider || 'mock',
-        model_name: specification.model_name || '',
+        model_name: specification.model_name || undefined,
         architecture_only: specification.architecture_only || false,
+        // Optional per-run key; used for this run only, never stored by the server
+        api_key: specification.api_key || undefined,
       };
-      // DEBUG: log provider and model name presence
-      console.debug('Generate requestBody (debug):', { model_provider: requestBody.model_provider, model_name: requestBody.model_name });
 
       const response = await axios.post(`${getApiBaseUrl()}/generate`, requestBody);
-      console.log('Generate response:', response.data);
       return response.data;
     } catch (error: any) {
-      const errorMsg = error.response?.data?.detail 
-        ? String(error.response.data.detail)
+      const detail = error.response?.data?.detail;
+      const errorMsg = detail
+        ? (Array.isArray(detail) ? detail.map((d: any) => `${(d.loc || []).slice(1).join('.')}: ${d.msg}`).join('; ') : String(detail))
         : error.message || 'Unknown error';
       console.error('Generate error:', errorMsg);
       throw new Error(errorMsg);
@@ -216,7 +222,7 @@ export const apiClient = {
   // Health check
   async healthCheck(): Promise<{ status: string }> {
     try {
-      const response = await axios.get('/health');
+      const response = await axios.get('/api/health');
       return response.data;
     } catch (error: any) {
       throw new Error('Backend not reachable');

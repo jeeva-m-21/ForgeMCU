@@ -10,7 +10,9 @@ from typing import Any, Dict, List, Optional
 
 from .paths import safe_join
 
-CATEGORIES = ("architecture", "firmware", "module_code", "tests", "reports", "build_log", "build")
+CATEGORIES = ("architecture", "firmware", "module_code", "tests", "reports", "build_log")
+# Compiled objects and test binaries go to <run>/_build: not artifacts, never listed or served.
+BUILD_DIR = "_build"
 META_SUFFIX = ".meta.json"
 
 

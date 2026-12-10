@@ -20,7 +20,7 @@ DEFAULT_PERMISSIONS: Mapping[str, FrozenSet[str]] = {
     "code_agent": frozenset({"run:agent", "read:spec", "read:architecture", "write:module_code", "write:firmware"}),
     "test_agent": frozenset({"run:agent", "read:spec", "read:module_code", "read:firmware", "write:tests"}),
     "quality_agent": frozenset({"run:agent", "read:spec", "read:module_code", "read:firmware", "read:tests", "write:reports"}),
-    "build_agent": frozenset({"run:agent", "read:module_code", "read:firmware", "read:tests", "write:build_log", "write:build"}),
+    "build_agent": frozenset({"run:agent", "read:module_code", "read:firmware", "read:tests", "write:build_log"}),
 }
 
 
