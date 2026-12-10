@@ -5,7 +5,7 @@ Thanks for helping. Issues and pull requests are welcome.
 ## Set up
 
 ```bash
-make install                 # Python venv + package in editable mode + frontend deps
+make install                 # Python venv + package in editable mode
 docker pull busybox:stable   # image used to sandbox generated unit tests
 make test && make lint
 ```

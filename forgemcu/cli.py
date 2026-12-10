@@ -1,4 +1,4 @@
-"""Command line: `python -m forgemcu generate spec.json` or `python -m forgemcu serve`."""
+"""Command line. `forgemcu` opens the interactive shell; `generate` and `eval` are for scripts and CI."""
 from __future__ import annotations
 
 import dataclasses
@@ -11,6 +11,7 @@ from pathlib import Path
 import click
 from pydantic import ValidationError
 
+from . import history
 from .config import Settings
 from .llm import ProviderConfigError, config_for
 from .paths import slugify
@@ -18,11 +19,21 @@ from .pipeline import make_context, run_pipeline
 from .spec import FirmwareSpec, RunOptions
 
 
-@click.group()
+@click.group(invoke_without_command=True)
 @click.option("-v", "--verbose", is_flag=True)
-def main(verbose: bool) -> None:
-    """ForgeMCU: governed multi-agent firmware generation."""
+@click.option("--provider", type=click.Choice(["mock", "gemini", "fireworks"]), default=None, help="LLM provider for the shell")
+@click.option("--model", default=None, help="Model for the shell")
+@click.version_option(package_name="forgemcu")
+@click.pass_context
+def main(ctx: click.Context, verbose: bool, provider, model) -> None:
+    """ForgeMCU: describe an embedded system, get compiled and tested firmware.
+
+    Run with no command to open the interactive shell."""
     logging.basicConfig(level=logging.DEBUG if verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    if ctx.invoked_subcommand is None:
+        from .shell.app import run_shell
+
+        run_shell(Settings.from_env(), provider=provider, model=model)
 
 
 @main.command()
@@ -63,6 +74,7 @@ def generate(spec_file: Path, provider, model, output_dir, architecture_only, no
     ctx = make_context(run_id, spec, RunOptions(architecture_only=architecture_only, include_tests=not no_tests),
                        llm, settings, emit=emit)
     result = run_pipeline(ctx)
+    history.save(ctx, result)
     click.echo(f"{'OK' if result.success else 'FAILED'}: {result.message}")
     cost = sum(c.get("cost_usd", 0.0) for c in ctx.llm_calls)
     click.echo(f"llm calls: {len(ctx.llm_calls)}  cost: ${cost:.4f}")
@@ -112,16 +124,6 @@ def eval_cmd(specs, provider, model, repair_rounds, budget_usd, reasoning_effort
         click.echo(f"budget: ${llm.budget.spent():.4f} spent of ${llm.budget.cap_usd:.2f}")
     click.echo(f"results: {res['out_dir']}")
 
-
-@main.command()
-@click.option("--host", default="127.0.0.1")
-@click.option("--port", default=8000, type=int)
-@click.option("--reload", is_flag=True)
-def serve(host: str, port: int, reload: bool) -> None:
-    """Start the HTTP API."""
-    import uvicorn
-
-    uvicorn.run("forgemcu.api.server:app", host=host, port=port, reload=reload)
 
 
 if __name__ == "__main__":
