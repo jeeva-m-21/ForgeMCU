@@ -29,6 +29,7 @@ from .llm import LLMClient, LLMConfig, create_client
 from .prompts import PromptLibrary
 from .spec import FirmwareSpec, RunOptions
 from .targets import resolve_target
+from .tracing import make_tracer
 
 logger = logging.getLogger("forgemcu.pipeline")
 
@@ -78,6 +79,7 @@ def _make_node(ctx: RunContext, name: str, runner: Callable[[RunContext], StepRe
             rec = {"step": name, "status": "skipped", "message": reason, "artifacts": [], "duration_s": 0.0}
         else:
             ctx.current_step = name
+            ctx.tracer.start_step(name)
             ctx.emit("step_started", {"step": name, "progress": start})
             try:
                 res = runner(ctx)
@@ -90,6 +92,7 @@ def _make_node(ctx: RunContext, name: str, runner: Callable[[RunContext], StepRe
                 rec = {"step": name, "status": "failed", "message": f"{type(exc).__name__}: {exc}", "artifacts": [],
                        "trace": traceback.format_exc(limit=5)}
             rec["duration_s"] = round(time.monotonic() - t0, 3)
+            ctx.tracer.end_step(rec)
         steps.append(rec)
         ctx.emit("step_finished", {**rec, "progress": end})
         return {"steps": steps, "failed": state.get("failed", False) or rec["status"] == "failed"}
@@ -161,6 +164,7 @@ def make_context(
         store=ArtifactStore(run_dir),
         settings=settings,
         emit=emit or (lambda kind, data: None),
+        tracer=make_tracer(),
     )
 
 
@@ -179,15 +183,20 @@ def run_pipeline(ctx: RunContext) -> RunResult:
     llm_info = {"provider": ctx.llm.provider, "model": ctx.llm.model, **({"fallback_reason": fallback} if fallback else {})}
     if fallback:
         ctx.emit("warning", {"message": f"using mock LLM: {fallback}"})
+    ctx.tracer.start_run(ctx.run_id, {"spec": ctx.spec.model_dump(mode="json"), "target": ctx.target.framework, **llm_info})
     final = build_graph(ctx).invoke({"steps": [], "failed": False})
     steps = final.get("steps", [])
     failed = [s for s in steps if s["status"] == "failed"]
     build_rec = next((s for s in steps if s["step"] == "build" and s["status"] == "completed"), None)
     checks = build_rec["data"].get("checks_passed") if build_rec else None
     if failed:
-        return RunResult(False, f"{failed[0]['step']} failed: {failed[0]['message']}", steps, checks, llm_info)
-    done = [s["step"] for s in steps if s["status"] == "completed"]
-    msg = f"completed: {', '.join(done)}"
-    if checks is False:
-        msg += " — build/test checks failed, see build log"
-    return RunResult(True, msg, steps, checks, llm_info)
+        result = RunResult(False, f"{failed[0]['step']} failed: {failed[0]['message']}", steps, checks, llm_info)
+    else:
+        done = [s["step"] for s in steps if s["status"] == "completed"]
+        msg = f"completed: {', '.join(done)}" + (" — build/test checks failed, see build log" if checks is False else "")
+        result = RunResult(True, msg, steps, checks, llm_info)
+    ctx.tracer.end_run(result.success, result.message, {
+        "checks_passed": checks, "llm_calls": len(ctx.llm_calls),
+        "cost_usd": round(sum(c.get("cost_usd", 0.0) for c in ctx.llm_calls), 6),
+    })
+    return result

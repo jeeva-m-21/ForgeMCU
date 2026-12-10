@@ -54,6 +54,11 @@ def evaluate_spec(spec_path: Path, llm: LLMConfig, settings: Settings) -> Dict[s
         quality = json.loads(ctx.store.read("reports/quality_report.json"))
 
     compiled = [m for m, r in build.get("modules", {}).items() if r.get("status") == "success"]
+    if not build:  # pipeline stopped before build: fall back to the last compile check
+        last_verify = next((st for st in reversed(result.steps) if st["step"] == "verify" and st["status"] == "completed"), None)
+        if last_verify:
+            failing = set(last_verify.get("data", {}).get("failing", []))
+            compiled = [i for i in extracted if i not in failing]
     tests = build.get("unit_tests", {}).get("test_modules", {})
     test_built = [m for m, r in tests.items() if r.get("status") not in ("compile_failed", "compile_timeout", "not_built")]
     test_passed = [m for m, r in tests.items() if r.get("passed") is True]
@@ -77,6 +82,7 @@ def evaluate_spec(spec_path: Path, llm: LLMConfig, settings: Settings) -> Dict[s
         "tests_built": len(test_built),
         "tests_passed": len(test_passed),
         "repairs": sum(1 for c in calls if c.get("purpose", "").startswith("repair:")),
+        "reasoning_retries": sum(1 for c in calls if c.get("retried")),
         "quality_score": quality.get("overall_score"),
         "high_findings": sum(1 for f in quality.get("findings", []) if f.get("severity") in ("high", "error")),
         "llm_calls": len(calls),

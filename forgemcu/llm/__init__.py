@@ -37,6 +37,7 @@ class Usage:
     reasoning_tokens: int = 0
     cost_usd: float = 0.0
     latency_s: float = 0.0
+    retried: bool = False
 
 
 from .budget import Budget, BudgetExceeded  # noqa: E402,F401  (re-export)

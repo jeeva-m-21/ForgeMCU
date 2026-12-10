@@ -133,3 +133,34 @@ def test_docker_sandbox_kills_infinite_loop(tmp_path):
     assert res["passed"] is False and res["status"] == "timeout"
     leftover = subprocess.run(["docker", "ps", "-q", "--filter", "name=forgemcu-test-"], capture_output=True, text=True).stdout
     assert leftover.strip() == ""
+
+
+def test_runaway_reasoning_retries_without_reasoning():
+    efforts = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        efforts.append(body.get("reasoning_effort"))
+        if body.get("reasoning_effort") == "low":
+            return httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                                             "usage": {"prompt_tokens": 100, "completion_tokens": 8192,
+                                                       "completion_tokens_details": {"reasoning_tokens": 8192}}})
+        return _reply("int ok;", prompt=100, completion=50, reasoning=0)
+
+    llm = _client(handler)
+    assert llm.generate("p") == "int ok;"
+    assert efforts == ["low", "none"]
+    assert llm.last_usage.retried and llm.last_usage.completion_tokens == 8192 + 50  # both attempts billed
+
+
+def test_failed_call_usage_is_traced(tmp_path):
+    from forgemcu.pipeline import make_context
+    from forgemcu.spec import FirmwareSpec, RunOptions
+
+    llm = _client(lambda r: _reply(content="", prompt=10, completion=20, reasoning=0))
+    s = dataclasses.replace(Settings(), output_dir=tmp_path)
+    ctx = make_context("r1", FirmwareSpec.model_validate({"project_name": "p", "modules": [{"id": "a"}]}),
+                       RunOptions(), LLMConfig(), s, llm=llm)
+    with pytest.raises(RuntimeError):
+        ctx.generate("x")
+    assert ctx.llm_calls[0]["error"] and ctx.llm_calls[0]["completion_tokens"] == 20 and ctx.llm_calls[0]["cost_usd"] > 0

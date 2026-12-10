@@ -1,0 +1,22 @@
+name: New board / MCU target
+description: Ask for support for a microcontroller family or board
+labels: [target]
+body:
+  - type: input
+    id: board
+    attributes:
+      label: Board or MCU
+      placeholder: "STM32G0, nRF5340, Raspberry Pi Pico 2, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: toolchain
+    attributes:
+      label: Toolchain and framework
+      description: Compiler, SDK/HAL, and how firmware is normally flashed (OpenOCD, esptool, picotool, UF2, ...).
+  - type: checkboxes
+    id: hardware
+    attributes:
+      label: Can you help test on real hardware?
+      options:
+        - label: I have this board and can run hardware-in-the-loop tests

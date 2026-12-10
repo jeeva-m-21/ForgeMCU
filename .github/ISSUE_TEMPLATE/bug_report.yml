@@ -1,0 +1,26 @@
+name: Bug report
+description: Something produced wrong output, crashed or misbehaved
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Include the command or API call, and the run id if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec (JSON)
+      description: The firmware spec, with anything sensitive removed.
+      render: json
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "forgemcu 3.x, Python 3.12, provider fireworks/deepseek-v4p1-flash, Ubuntu 24.04"

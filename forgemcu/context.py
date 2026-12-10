@@ -14,6 +14,7 @@ from .llm import LLMClient
 from .prompts import PromptLibrary
 from .spec import FirmwareSpec, RunOptions
 from .targets import TargetProfile
+from .tracing import Tracer
 
 EventSink = Callable[[str, Dict[str, Any]], None]
 
@@ -41,6 +42,7 @@ class RunContext:
     settings: Settings
     emit: EventSink = lambda kind, data: None
     current_step: str = ""
+    tracer: Tracer = field(default_factory=Tracer)
     compile_errors: Dict[str, str] = field(default_factory=dict)  # set by verify, consumed by repair
     repair_round: int = 0
     llm_calls: List[Dict[str, Any]] = field(default_factory=list)
@@ -74,7 +76,7 @@ class RunContext:
             rec: Dict[str, Any] = {
                 "step": self.current_step, "purpose": purpose, "provider": self.llm.provider, "model": self.llm.model,
                 "prompt_chars": len(prompt), "output_chars": len(out), "latency_s": round(time.monotonic() - t0, 3),
-                **({k: v for k, v in asdict(usage).items() if k != "latency_s"} if usage and not error else {}),
+                **({k: v for k, v in asdict(usage).items() if k != "latency_s"} if usage else {}),  # failed calls cost money too
                 **({"error": error} if error else {}),
             }
             if hasattr(self.llm, "last_usage"):
@@ -83,6 +85,7 @@ class RunContext:
             with (self.store.root / "trace.jsonl").open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec) + "\n")
             self.emit("llm_call", rec)
+            self.tracer.llm_call(rec, prompt, out)
 
     def search(self, query: str, top_k: int = 3, module_type: Optional[str] = None) -> List[Passage]:
         return self.knowledge.search(query, top_k=top_k, module_type=module_type)

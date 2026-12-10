@@ -32,6 +32,10 @@ def price_for(model: str) -> Tuple[float, float]:
     return PRICES.get(model.rsplit("/", 1)[-1], UNKNOWN_PRICE)
 
 
+class _RunawayReasoning(RuntimeError):
+    """Empty answer because reasoning consumed max_tokens."""
+
+
 class FireworksLLM:
     provider = "fireworks"
 
@@ -51,6 +55,24 @@ class FireworksLLM:
         return (prompt_tokens * self.price_in + completion_tokens * self.price_out) / 1_000_000
 
     def generate(self, prompt: str, system: str = "") -> str:
+        try:
+            return self._generate(prompt, system, self.config.reasoning_effort)
+        except _RunawayReasoning:
+            if self.config.reasoning_effort == "none":
+                raise
+            # The model spent the whole output budget thinking. Retry once without reasoning;
+            # usage of both attempts is accumulated in last_usage.
+            first = self.last_usage
+            logger.warning("runaway reasoning (%s tokens); retrying with reasoning_effort=none", first.reasoning_tokens)
+            try:
+                return self._generate(prompt, system, "none")
+            finally:
+                if self.last_usage is not first:
+                    for k in ("prompt_tokens", "completion_tokens", "reasoning_tokens", "cost_usd", "latency_s"):
+                        setattr(self.last_usage, k, round(getattr(self.last_usage, k) + getattr(first, k), 6))
+                    self.last_usage.retried = True
+
+    def _generate(self, prompt: str, system: str, reasoning_effort: Optional[str]) -> str:
         max_out = self.config.max_output_tokens
         if self.config.budget:
             # worst case: ~4 chars/token for the prompt, plus every output token
@@ -61,8 +83,8 @@ class FireworksLLM:
             "temperature": self.config.temperature,
             "max_tokens": max_out,
         }
-        if self.config.reasoning_effort:
-            body["reasoning_effort"] = self.config.reasoning_effort
+        if reasoning_effort:
+            body["reasoning_effort"] = reasoning_effort
         t0 = time.monotonic()
         data = self._post(body)
         usage = data.get("usage") or {}
@@ -81,6 +103,8 @@ class FireworksLLM:
             setattr(self.total, k, getattr(self.total, k) + getattr(u, k))
         choice = (data.get("choices") or [{}])[0]
         content = (choice.get("message") or {}).get("content") or ""
+        if not content.strip() and choice.get("finish_reason") == "length" and u.reasoning_tokens:
+            raise _RunawayReasoning(f"reasoning used all {u.reasoning_tokens} output tokens")
         if not content.strip():
             raise RuntimeError(f"empty completion (finish_reason={choice.get('finish_reason')}, "
                                f"reasoning_tokens={u.reasoning_tokens}); raise max_output_tokens or lower reasoning_effort")
