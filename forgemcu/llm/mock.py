@@ -59,6 +59,25 @@ class MockLLM:
             f"    *out_value = 0;\n    return {mod.upper()}_OK;\n}}\n"
         )
 
+    def _intake(self, mod: str, project: str) -> str:
+        """Keyword-based stand-in for spec extraction, so the shell works offline."""
+        import json as _json
+
+        text = self.calls[-1].split("USER DESCRIPTION", 1)[-1].split("Output a single JSON", 1)[0].lower()
+        mcu = next((m for m in ("stm32", "esp32", "arduino", "rp2040", "nrf52") if m in text), "generic")
+        catalogue = [
+            ("temp", {"id": "temp_sensor", "type": "sensor", "interface": "I2C", "description": "temperature sensor"}),
+            ("uart", {"id": "uart_log", "type": "comm", "interface": "UART", "description": "UART logging"}),
+            ("button", {"id": "button_input", "type": "input", "interface": "GPIO", "description": "debounced button"}),
+            ("led", {"id": "status_led", "type": "actuator", "interface": "GPIO", "description": "status LED"}),
+            ("motor", {"id": "motor_driver", "type": "actuator", "interface": "PWM", "description": "motor PWM output"}),
+            ("display", {"id": "display", "type": "display", "interface": "SPI", "description": "display output"}),
+        ]
+        modules = [m for kw, m in catalogue if kw in text] or [{"id": "app", "type": "control", "description": "application logic"}]
+        words = [w for w in text.replace("\n", " ").split() if w.isalpha()][:4]
+        return _json.dumps({"project_name": " ".join(words).title() or "Firmware", "target_mcu": mcu,
+                            "description": text.strip()[:200], "modules": modules})
+
     def _repair(self, mod: str, project: str) -> str:
         return self._module_code(mod, project)
 

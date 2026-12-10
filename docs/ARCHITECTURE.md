@@ -1,22 +1,20 @@
 # ForgeMCU architecture (v3)
 
 One importable Python package, `forgemcu/`, holds everything the backend does.
-The API, the CLI and the tests all go through the same entry point:
+The interactive shell, the scripting commands and the tests all go through the same entry point:
 `forgemcu.pipeline.run_pipeline(spec, options, ...)`.
 
 ```
-             React UI (frontend/)            CLI (forgemcu.cli)
-                    │ HTTP /api/*                    │
-             forgemcu.api  ── RunManager ────────────┤
-   (FastAPI, thread pool, run.json persisted)        │
-                    │                                │
-                    ▼                                ▼
+   forgemcu (shell: prompt_toolkit input, rich live view)    forgemcu generate | eval
+        │ plain English → forgemcu.intake → FirmwareSpec            │
+        └──────────────────────────┬──────────────────────────────┘
+                                   ▼
         forgemcu.pipeline (LangGraph StateGraph, one graph per run)
    architecture → code → verify ⇄ repair (compiler feedback, ≤N rounds) → tests → quality → build
                     │
    RunContext ─ spec (FirmwareSpec), target (TargetProfile), llm (per run),
                 policy (Governance), knowledge (Retriever), store (ArtifactStore),
-                emit(event)  →  progress in run.json
+                emit(event)  →  live view; history.save → run.json
 ```
 
 ## Packages
@@ -37,8 +35,9 @@ The API, the CLI and the tests all go through the same entry point:
 | `forgemcu.toolchain` | Compiles with the target's cross compiler when it is installed (compile only). Host unit tests are **not executed** unless `FORGEMCU_ALLOW_TEST_EXECUTION=1`; then they run in a Docker sandbox (default) or with rlimits. |
 | `forgemcu.quality` | Real static metrics (LOC, functions, approximate cyclomatic complexity, banned constructs) plus `cppcheck` when installed. No invented numbers. |
 | `forgemcu.pipeline` | LangGraph graph. Nodes return partial state updates and report progress through `ctx.emit`. |
-| `forgemcu.runs` | `RunManager`: bounded worker pool. Run status is saved in `output/runs/<run_id>/run.json`, so it survives restarts; runs still marked running at startup become `failed (interrupted)`. |
-| `forgemcu.api` | FastAPI app factory. It keeps the existing `/api/*` contract the frontend uses. |
+| `forgemcu.intake` | Plain-English description → validated `FirmwareSpec`. One retry with the validation error fed back. |
+| `forgemcu.shell` | Interactive terminal UI. `Session` holds the commands and renders to a rich `Console` (testable with plain strings); `app.py` adds prompt_toolkit history, completion and the status bar; `view.py` is the live step view. |
+| `forgemcu.history` | `run.json` summary per run, for `/runs` and `/open`. |
 | `forgemcu.config` | `Settings`, read from the environment once at startup. |
 
 ## Rules

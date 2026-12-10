@@ -16,5 +16,4 @@ USER forge
 ENV FORGEMCU_OUTPUT_DIR=/data/output \
     FORGEMCU_RAG_DIR=/app/rag_docs
 VOLUME ["/data"]
-EXPOSE 8000
-CMD ["python", "-m", "forgemcu", "serve", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["forgemcu"]
